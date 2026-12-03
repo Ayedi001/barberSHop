@@ -218,10 +218,16 @@ export function VirtualBarberLounge3D({
 
     const width = container.clientWidth || 960;
     const height = container.clientHeight || 580;
+    const isMobile =
+      typeof window !== "undefined" &&
+      (window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 768);
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isMobile,
+        powerPreference: "high-performance",
+      });
     } catch (err) {
       console.error("[VirtualBarberLounge3D] WebGL init failed:", err);
       setWebglError(true);
@@ -236,9 +242,13 @@ export function VirtualBarberLounge3D({
     camera.position.set(0, 2.35, 5.1);
 
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.75));
+    renderer.shadowMap.enabled = !isMobile;
+    if (!isMobile) {
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
+    }
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.18;
 
@@ -247,17 +257,20 @@ export function VirtualBarberLounge3D({
     setWebglReady(true);
 
     // --- Modern Warm Architectural Lighting ---
-    scene.add(new THREE.AmbientLight("#fff3e0", 0.78));
+    scene.add(new THREE.AmbientLight("#fff3e0", isMobile ? 0.95 : 0.78));
     scene.add(new THREE.HemisphereLight("#ffe4b8", "#18181b", 0.65));
 
     const mainSpot = new THREE.DirectionalLight("#fff1d6", 1.25);
     mainSpot.position.set(2.5, 5.5, 4.5);
-    mainSpot.castShadow = true;
-    mainSpot.shadow.mapSize.set(1024, 1024);
+    if (!isMobile) {
+      mainSpot.castShadow = true;
+      mainSpot.shadow.mapSize.set(1024, 1024);
+    }
     scene.add(mainSpot);
 
-    [-2.4, 0, 2.4].forEach((xPos) => {
-      const pLight = new THREE.PointLight("#ffd089", 2.9, 7.5, 1.35);
+    const lightPositions = isMobile ? [0] : [-2.4, 0, 2.4];
+    lightPositions.forEach((xPos) => {
+      const pLight = new THREE.PointLight("#ffd089", isMobile ? 3.4 : 2.9, 8.5, 1.35);
       pLight.position.set(xPos, 3.25, -1.7);
       scene.add(pLight);
     });
@@ -401,9 +414,25 @@ export function VirtualBarberLounge3D({
       { x: 2.4, id: "chair-3" },
     ];
 
-    const mirrorGlassGeo = new THREE.ShapeGeometry(createRoundedMirrorShape(1.26, 1.62, 0.28), 24);
-    const mirrorHaloGeo = new THREE.ShapeGeometry(createRoundedMirrorShape(1.36, 1.72, 0.32), 24);
+    const mirrorGlassGeo = new THREE.ShapeGeometry(createRoundedMirrorShape(1.26, 1.62, 0.28), isMobile ? 12 : 24);
+    const mirrorHaloGeo = new THREE.ShapeGeometry(createRoundedMirrorShape(1.36, 1.72, 0.32), isMobile ? 12 : 24);
     const reflectors: Reflector[] = [];
+
+    // On mobile, bake a single-pass environment map once instead of 3x live Reflector passes per frame
+    let mobileMirrorMat: THREE.MeshStandardMaterial | null = null;
+    let mobileEnvRT: THREE.WebGLRenderTarget | null = null;
+    if (isMobile) {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      mobileEnvRT = pmrem.fromScene(scene, 0.04);
+      pmrem.dispose();
+      mobileMirrorMat = new THREE.MeshStandardMaterial({
+        color: "#c7d2e0",
+        metalness: 0.94,
+        roughness: 0.07,
+        envMap: mobileEnvRT.texture,
+        envMapIntensity: 1.45,
+      });
+    }
 
     chairPositions.forEach(({ x, id }) => {
       // Modern Rounded Backlit LED Mirror
@@ -411,19 +440,25 @@ export function VirtualBarberLounge3D({
       mirrorHalo.position.set(x, 1.88, -3.82);
       scene.add(mirrorHalo);
 
-      const mirrorBezel = new THREE.Mesh(new RoundedBoxGeometry(1.32, 1.68, 0.05, 4, 0.24), brassMat);
+      const mirrorBezel = new THREE.Mesh(new RoundedBoxGeometry(1.32, 1.68, 0.05, isMobile ? 2 : 4, 0.24), brassMat);
       mirrorBezel.position.set(x, 1.88, -3.8);
       scene.add(mirrorBezel);
 
-      const mirrorGlass = new Reflector(mirrorGlassGeo, {
-        clipBias: 0.003,
-        textureWidth: 512,
-        textureHeight: 512,
-        color: 0xaab4c2,
-      });
-      mirrorGlass.position.set(x, 1.88, -3.77);
-      scene.add(mirrorGlass);
-      reflectors.push(mirrorGlass);
+      if (isMobile && mobileMirrorMat) {
+        const mirrorGlass = new THREE.Mesh(mirrorGlassGeo, mobileMirrorMat);
+        mirrorGlass.position.set(x, 1.88, -3.77);
+        scene.add(mirrorGlass);
+      } else {
+        const mirrorGlass = new Reflector(mirrorGlassGeo, {
+          clipBias: 0.003,
+          textureWidth: 256,
+          textureHeight: 256,
+          color: 0xaab4c2,
+        });
+        mirrorGlass.position.set(x, 1.88, -3.77);
+        scene.add(mirrorGlass);
+        reflectors.push(mirrorGlass);
+      }
 
       // Sleek Circular Ring Pendant Light
       const pendantGroup = new THREE.Group();
@@ -675,7 +710,7 @@ export function VirtualBarberLounge3D({
         );
         desiredCamPos.x = Math.max(-5.2, Math.min(5.2, desiredCamPos.x));
         desiredCamPos.z = Math.max(-4.8, Math.min(5.0, desiredCamPos.z));
-      } else {
+      } else if (!isMobile) {
         raycaster.setFromCamera(pointerNdc, camera);
         const hits = raycaster.intersectObjects(interactiveMeshes, false);
         const hitId = hits[0]?.object.userData["stationId"] as string | undefined;
@@ -724,6 +759,7 @@ export function VirtualBarberLounge3D({
     }
 
     domEl.style.cursor = "grab";
+    domEl.style.touchAction = "none";
     domEl.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
@@ -739,11 +775,26 @@ export function VirtualBarberLounge3D({
     }
     window.addEventListener("resize", onResize);
 
-    // --- Animation Loop ---
+    // --- Animation Loop (pauses automatically when scrolled off-screen) ---
     let animId = 0;
+    let isVisible = true;
     const startTime = performance.now();
 
+    const observer =
+      typeof IntersectionObserver !== "undefined"
+        ? new IntersectionObserver(
+            (entries) => {
+              isVisible = entries[0]?.isIntersecting ?? true;
+            },
+            { threshold: 0.05 }
+          )
+        : null;
+    observer?.observe(container);
+
     function animate(now: number) {
+      animId = requestAnimationFrame(animate);
+      if (!isVisible) return;
+
       const t = (now - startTime) / 1000;
 
       barberPole.rotation.y = t * 1.4;
@@ -776,18 +827,19 @@ export function VirtualBarberLounge3D({
       camera.lookAt(currentLookAt);
 
       renderer.render(scene, camera);
-      animId = requestAnimationFrame(animate);
     }
     animId = requestAnimationFrame(animate);
 
     return () => {
       cancelAnimationFrame(animId);
+      observer?.disconnect();
       domEl.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       domEl.removeEventListener("wheel", onWheel);
       window.removeEventListener("resize", onResize);
       reflectors.forEach((r) => r.dispose());
+      mobileEnvRT?.dispose();
       renderer.dispose();
     };
   }, []);

@@ -23,16 +23,34 @@ export function Hero3DShowcase({
   reviewCount = 194,
 }: Hero3DShowcaseProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const sheenRef = useRef<HTMLDivElement>(null);
   const [preset, setPreset] = useState<ViewPreset>("auto");
-  const [tilt, setTilt] = useState({ rx: 4, ry: -8, gx: 50, gy: 35 });
   const pointerRef = useRef({ active: false, targetRx: 4, targetRy: -8, targetGx: 50, targetGy: 35 });
   const currentRef = useRef({ rx: 4, ry: -8, gx: 50, gy: 35 });
 
   useEffect(() => {
+    const containerEl = containerRef.current;
     let frameId = 0;
-    let start = performance.now();
+    let visible = true;
+    const start = performance.now();
+
+    const observer =
+      typeof IntersectionObserver !== "undefined" && containerEl
+        ? new IntersectionObserver(
+            (entries) => {
+              visible = entries[0]?.isIntersecting ?? true;
+            },
+            { threshold: 0.05 }
+          )
+        : null;
+    if (observer && containerEl) observer.observe(containerEl);
 
     const animate = (now: number) => {
+      frameId = requestAnimationFrame(animate);
+      if (!visible) return;
+
       const elapsed = (now - start) / 1000;
       let goalRx = pointerRef.current.targetRx;
       let goalRy = pointerRef.current.targetRy;
@@ -69,18 +87,27 @@ export function Hero3DShowcase({
       currentRef.current.gx += (goalGx - currentRef.current.gx) * ease;
       currentRef.current.gy += (goalGy - currentRef.current.gy) * ease;
 
-      setTilt({
-        rx: Number(currentRef.current.rx.toFixed(2)),
-        ry: Number(currentRef.current.ry.toFixed(2)),
-        gx: Number(currentRef.current.gx.toFixed(1)),
-        gy: Number(currentRef.current.gy.toFixed(1)),
-      });
+      const rx = currentRef.current.rx.toFixed(2);
+      const ry = currentRef.current.ry.toFixed(2);
+      const gx = currentRef.current.gx.toFixed(1);
+      const gy = currentRef.current.gy.toFixed(1);
 
-      frameId = requestAnimationFrame(animate);
+      if (stageRef.current) {
+        stageRef.current.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+      }
+      if (imgRef.current) {
+        imgRef.current.style.transform = `scale(1.07) translate3d(${(-currentRef.current.ry * 0.45).toFixed(1)}px, ${(currentRef.current.rx * 0.45).toFixed(1)}px, 0)`;
+      }
+      if (sheenRef.current) {
+        sheenRef.current.style.background = `radial-gradient(circle 340px at ${gx}% ${gy}%, rgba(251, 191, 36, 0.28), transparent 70%)`;
+      }
     };
 
     frameId = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frameId);
+    return () => {
+      cancelAnimationFrame(frameId);
+      observer?.disconnect();
+    };
   }, [preset]);
 
   function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
@@ -113,10 +140,11 @@ export function Hero3DShowcase({
       >
         {/* 3D Animated Container */}
         <div
+          ref={stageRef}
           className="relative rounded-3xl transition-shadow duration-300 will-change-transform"
           style={{
             transformStyle: "preserve-3d",
-            transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+            transform: "rotateX(4deg) rotateY(-8deg)",
           }}
         >
           {/* Back Ambient 3D Halo */}
@@ -132,11 +160,12 @@ export function Hero3DShowcase({
             style={{ transform: "translateZ(0px)" }}
           >
             <img
+              ref={imgRef}
               src={imageSrc}
               alt="Intérieur du salon barbier en 3D"
-              className="w-full h-[400px] md:h-[460px] object-cover transition-transform duration-700 ease-out"
+              className="w-full h-[400px] md:h-[460px] object-cover will-change-transform"
               style={{
-                transform: `scale(1.07) translate3d(${-tilt.ry * 0.45}px, ${tilt.rx * 0.45}px, 0)`,
+                transform: "scale(1.07) translate3d(3.6px, 1.8px, 0)",
               }}
             />
 
@@ -145,10 +174,11 @@ export function Hero3DShowcase({
 
             {/* Dynamic 3D Specular Sheen */}
             <div
+              ref={sheenRef}
               aria-hidden="true"
               className="absolute inset-0 pointer-events-none mix-blend-screen opacity-55"
               style={{
-                background: `radial-gradient(circle 340px at ${tilt.gx}% ${tilt.gy}%, rgba(251, 191, 36, 0.28), transparent 70%)`,
+                background: "radial-gradient(circle 340px at 50% 35%, rgba(251, 191, 36, 0.28), transparent 70%)",
               }}
             />
 
