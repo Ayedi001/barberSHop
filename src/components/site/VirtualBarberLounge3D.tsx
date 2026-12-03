@@ -107,6 +107,27 @@ const CAMERA_PRESETS: Record<
   lounge: { label: "VIP Lounge", pos: [1.6, 2.05, 0.2], lookAt: [5.5, 1.25, -0.4] },
 };
 
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
 function createModernSignTexture(title: string, subtitle: string): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
@@ -120,15 +141,13 @@ function createModernSignTexture(title: string, subtitle: string): THREE.CanvasT
     grad.addColorStop(0, "rgba(24, 24, 27, 0.94)");
     grad.addColorStop(1, "rgba(15, 15, 18, 0.96)");
     ctx.fillStyle = grad;
-    ctx.beginPath();
-    ctx.roundRect(14, 14, canvas.width - 28, canvas.height - 28, 42);
+    drawRoundedRect(ctx, 14, 14, canvas.width - 28, canvas.height - 28, 42);
     ctx.fill();
 
     // Subtle warm gold border
     ctx.strokeStyle = "rgba(245, 158, 11, 0.55)";
     ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.roundRect(14, 14, canvas.width - 28, canvas.height - 28, 42);
+    drawRoundedRect(ctx, 14, 14, canvas.width - 28, canvas.height - 28, 42);
     ctx.stroke();
 
     ctx.fillStyle = "#fbbf24";
@@ -418,21 +437,14 @@ export function VirtualBarberLounge3D({
     const mirrorHaloGeo = new THREE.ShapeGeometry(createRoundedMirrorShape(1.36, 1.72, 0.32), isMobile ? 12 : 24);
     const reflectors: Reflector[] = [];
 
-    // On mobile, bake a single-pass environment map once instead of 3x live Reflector passes per frame
-    let mobileMirrorMat: THREE.MeshStandardMaterial | null = null;
-    let mobileEnvRT: THREE.WebGLRenderTarget | null = null;
-    if (isMobile) {
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      mobileEnvRT = pmrem.fromScene(scene, 0.04);
-      pmrem.dispose();
-      mobileMirrorMat = new THREE.MeshStandardMaterial({
-        color: "#c7d2e0",
-        metalness: 0.94,
-        roughness: 0.07,
-        envMap: mobileEnvRT.texture,
-        envMapIntensity: 1.45,
-      });
-    }
+    // On mobile, use a lightweight metallic mirror material (0 extra render passes, 100% WebGL compatible)
+    const mobileMirrorMat = isMobile
+      ? new THREE.MeshStandardMaterial({
+          color: "#94a3b8",
+          metalness: 0.85,
+          roughness: 0.16,
+        })
+      : null;
 
     chairPositions.forEach(({ x, id }) => {
       // Modern Rounded Backlit LED Mirror
@@ -449,15 +461,24 @@ export function VirtualBarberLounge3D({
         mirrorGlass.position.set(x, 1.88, -3.77);
         scene.add(mirrorGlass);
       } else {
-        const mirrorGlass = new Reflector(mirrorGlassGeo, {
-          clipBias: 0.003,
-          textureWidth: 256,
-          textureHeight: 256,
-          color: 0xaab4c2,
-        });
-        mirrorGlass.position.set(x, 1.88, -3.77);
-        scene.add(mirrorGlass);
-        reflectors.push(mirrorGlass);
+        try {
+          const mirrorGlass = new Reflector(mirrorGlassGeo, {
+            clipBias: 0.003,
+            textureWidth: 256,
+            textureHeight: 256,
+            color: 0xaab4c2,
+          });
+          mirrorGlass.position.set(x, 1.88, -3.77);
+          scene.add(mirrorGlass);
+          reflectors.push(mirrorGlass);
+        } catch {
+          const fallbackMirror = new THREE.Mesh(
+            mirrorGlassGeo,
+            new THREE.MeshStandardMaterial({ color: "#94a3b8", metalness: 0.85, roughness: 0.16 })
+          );
+          fallbackMirror.position.set(x, 1.88, -3.77);
+          scene.add(fallbackMirror);
+        }
       }
 
       // Sleek Circular Ring Pendant Light
@@ -826,20 +847,33 @@ export function VirtualBarberLounge3D({
       currentLookAt.lerp(targetLookAt, 0.075);
       camera.lookAt(currentLookAt);
 
-      renderer.render(scene, camera);
+      try {
+        renderer.render(scene, camera);
+      } catch (err) {
+        console.error("[VirtualBarberLounge3D] Render error:", err);
+        cancelAnimationFrame(animId);
+        setWebglError(true);
+      }
     }
+
+    function onContextLost(e: Event) {
+      e.preventDefault();
+      cancelAnimationFrame(animId);
+      setWebglError(true);
+    }
+    domEl.addEventListener("webglcontextlost", onContextLost);
     animId = requestAnimationFrame(animate);
 
     return () => {
       cancelAnimationFrame(animId);
       observer?.disconnect();
+      domEl.removeEventListener("webglcontextlost", onContextLost);
       domEl.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
       domEl.removeEventListener("wheel", onWheel);
       window.removeEventListener("resize", onResize);
       reflectors.forEach((r) => r.dispose());
-      mobileEnvRT?.dispose();
       renderer.dispose();
     };
   }, []);
