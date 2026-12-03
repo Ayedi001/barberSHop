@@ -536,17 +536,31 @@ export function VirtualBarberLounge3D({
     addContactShadow(5.25, -0.5, 1.8, 3.2);
     addContactShadow(4.15, -0.5, 1.2, 1.2);
 
-    const sofaBase = new THREE.Mesh(new RoundedBoxGeometry(1.08, 0.44, 2.75, 4, 0.14), leatherMat);
-    sofaBase.position.y = 0.22;
-    const sofaBack = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.74, 2.75, 4, 0.12), leatherMat);
+    const cognacLeatherMat = new THREE.MeshStandardMaterial({ color: "#8b5529", roughness: 0.42, metalness: 0.08 });
+
+    const sofaBase = new THREE.Mesh(new RoundedBoxGeometry(1.08, 0.34, 2.75, 4, 0.12), cognacLeatherMat);
+    sofaBase.position.y = 0.17;
+    const sofaCushion = new THREE.Mesh(new RoundedBoxGeometry(0.96, 0.16, 2.55, 4, 0.07), creamLeatherMat);
+    sofaCushion.position.set(-0.04, 0.4, 0);
+    const sofaBack = new THREE.Mesh(new RoundedBoxGeometry(0.28, 0.76, 2.75, 4, 0.12), cognacLeatherMat);
     sofaBack.position.set(0.4, 0.62, 0);
+    [-1.28, 1.28].forEach((armZ) => {
+      const arm = new THREE.Mesh(new RoundedBoxGeometry(1.02, 0.34, 0.22, 4, 0.08), cognacLeatherMat);
+      arm.position.set(0, 0.46, armZ);
+      loungeGroup.add(arm);
+    });
+
+    // Subtle warm accent light above VIP Lounge so the bench pops clearly
+    const loungeLight = new THREE.PointLight("#ffe4bc", 2.2, 6, 1.4);
+    loungeLight.position.set(4.3, 2.8, -0.5);
+    scene.add(loungeLight);
 
     // Round marble-topped coffee table
     const tableTop = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 0.05, 40), marbleMat);
     tableTop.position.set(-1.1, 0.44, 0);
     const tablePedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.26, 0.42, 32), brassMat);
     tablePedestal.position.set(-1.1, 0.21, 0);
-    loungeGroup.add(sofaBase, sofaBack, tableTop, tablePedestal);
+    loungeGroup.add(sofaBase, sofaCushion, sofaBack, tableTop, tablePedestal);
 
     scene.add(loungeGroup);
     registerStation(loungeGroup, "lounge-vip", [4.4, 0.015, -0.5], 1.2);
