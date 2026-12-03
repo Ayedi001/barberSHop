@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import {
   ArrowRight,
   BadgeCheck,
@@ -32,7 +32,69 @@ import { SectionHeading } from "@/components/site/SectionHeading";
 import { PhotoGallery } from "@/components/site/PhotoGallery";
 import { ReviewWidgets } from "@/components/site/ReviewWidgets";
 import { Hero3DShowcase } from "@/components/site/Hero3DShowcase";
-import { VirtualBarberLounge3D } from "@/components/site/VirtualBarberLounge3D";
+import { BARBER_IMAGES } from "@/lib/barber-images";
+
+const LazyVirtualBarberLounge3D = lazy(() =>
+  import("@/components/site/VirtualBarberLounge3D").then((m) => ({
+    default: m.VirtualBarberLounge3D,
+  }))
+);
+
+class Lounge3DErrorBoundary extends Component<
+  { fallback: ReactNode; children: ReactNode },
+  { hasError: boolean }
+> {
+  constructor(props: { fallback: ReactNode; children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false };
+  }
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  override render() {
+    if (this.state.hasError) return this.props.fallback;
+    return this.props.children;
+  }
+}
+
+function ClientVirtualBarberLounge3D({
+  barberSlug,
+  salonName,
+}: {
+  barberSlug?: string | undefined;
+  salonName?: string | undefined;
+}) {
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const fallback = (
+    <div className="relative w-full h-[540px] sm:h-[600px] lg:h-[640px] rounded-[2rem] overflow-hidden ring-1 ring-white/15 bg-zinc-950">
+      <img
+        src={BARBER_IMAGES.hero3d}
+        alt={salonName ?? "Salon Virtuel 3D"}
+        className="w-full h-full object-cover opacity-75"
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/40 grid place-items-center">
+        <div className="rounded-full ring-1 ring-amber-400/40 bg-zinc-950/80 px-5 py-2.5 text-xs font-bold text-amber-300 backdrop-blur-xl">
+          Chargement du Salon Virtuel 3D...
+        </div>
+      </div>
+    </div>
+  );
+
+  if (!mounted) return fallback;
+
+  return (
+    <Lounge3DErrorBoundary fallback={fallback}>
+      <Suspense fallback={fallback}>
+        <LazyVirtualBarberLounge3D barberSlug={barberSlug} salonName={salonName} />
+      </Suspense>
+    </Lounge3DErrorBoundary>
+  );
+}
 import {
   barbersQuery,
   publicGalleryQuery,
@@ -208,7 +270,7 @@ function Home() {
             </div>
           </div>
 
-          <VirtualBarberLounge3D
+          <ClientVirtualBarberLounge3D
             barberSlug={barbers[0]?.slug}
             salonName={barbers[0]?.salon_name}
           />

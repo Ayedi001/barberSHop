@@ -1,0 +1,1 @@
+import{o as e}from"./useSelector-D4oWBxsf.js";import{c as t}from"./index-CckFram5.js";var n=e(),r=()=>(0,n.jsx)(t,{});export{r as component};

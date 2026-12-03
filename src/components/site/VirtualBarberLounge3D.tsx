@@ -195,6 +195,7 @@ export function VirtualBarberLounge3D({
   const [showHint, setShowHint] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [webglReady, setWebglReady] = useState(false);
+  const [webglError, setWebglError] = useState(false);
 
   const autoTourRef = useRef(false);
   const flyToRef = useRef<{
@@ -218,6 +219,15 @@ export function VirtualBarberLounge3D({
     const width = container.clientWidth || 960;
     const height = container.clientHeight || 580;
 
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    } catch (err) {
+      console.error("[VirtualBarberLounge3D] WebGL init failed:", err);
+      setWebglError(true);
+      return;
+    }
+
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#100f0e");
     scene.fog = new THREE.FogExp2("#100f0e", 0.028);
@@ -225,7 +235,6 @@ export function VirtualBarberLounge3D({
     const camera = new THREE.PerspectiveCamera(55, width / height, 0.1, 60);
     camera.position.set(0, 2.35, 5.1);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
@@ -800,11 +809,23 @@ export function VirtualBarberLounge3D({
       <div ref={mountRef} className="w-full h-full" />
 
       {/* Loading State before WebGL mounts */}
-      {!webglReady && (
+      {!webglReady && !webglError && (
         <div className="absolute inset-0 grid place-items-center bg-zinc-950 text-amber-400">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <Box className="size-5 animate-spin" /> Initialisation du Salon 3D...
           </div>
+        </div>
+      )}
+
+      {/* Graceful fallback if WebGL is unavailable */}
+      {webglError && (
+        <div className="absolute inset-0">
+          <img
+            src={BARBER_IMAGES.hero3d}
+            alt={salonName}
+            className="w-full h-full object-cover opacity-80"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-black/40" />
         </div>
       )}
 
