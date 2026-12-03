@@ -1,6 +1,7 @@
 // Curated high quality imagery for barbers, haircut styles, and barbershop interiors
 export const BARBER_IMAGES = {
   hero: "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1600&q=80",
+  hero3d: "/images/salon-3d-hero.jpg",
   salonInterior1: "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?auto=format&fit=crop&w=1000&q=80",
   salonInterior2: "https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=1000&q=80",
   tools: "https://images.unsplash.com/photo-1512690459411-b9245aed614b?auto=format&fit=crop&w=1000&q=80",

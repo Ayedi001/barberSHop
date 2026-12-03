@@ -31,6 +31,8 @@ import { Faq } from "@/components/site/Faq";
 import { SectionHeading } from "@/components/site/SectionHeading";
 import { PhotoGallery } from "@/components/site/PhotoGallery";
 import { ReviewWidgets } from "@/components/site/ReviewWidgets";
+import { Hero3DShowcase } from "@/components/site/Hero3DShowcase";
+import { VirtualBarberLounge3D } from "@/components/site/VirtualBarberLounge3D";
 import {
   barbersQuery,
   publicGalleryQuery,
@@ -38,7 +40,6 @@ import {
   siteReviewsQuery,
 } from "@/lib/public-queries";
 import { CITIES, SERVICE_CATEGORIES } from "@/lib/site";
-import { BARBER_IMAGES } from "@/lib/barber-images";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -178,35 +179,39 @@ function Home() {
             </div>
           </div>
 
-          {/* Hero Image & Feature Card */}
-          <div className="relative">
-            <div className="relative mx-auto max-w-md lg:max-w-none overflow-hidden rounded-3xl border border-border shadow-elevated">
-              <img
-                src={BARBER_IMAGES.hero}
-                alt="Barbershop expérience"
-                className="w-full h-[420px] md:h-[480px] object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20" />
+          {/* 3D Animated Hero Showcase */}
+          <Hero3DShowcase
+            salonName={barbers[0]?.salon_name}
+            salonSubtitle={barbers[0] ? `${barbers[0].city} • Ouvert jusqu'à 21h00` : undefined}
+            salonSlug={barbers[0]?.slug}
+            rating={barbers[0]?.rating}
+            reviewCount={barbers[0]?.review_count}
+          />
+        </div>
+      </section>
 
-              {/* Floating review card */}
-              <div className="absolute bottom-5 left-5 right-5 rounded-2xl bg-black/75 p-4 backdrop-blur-md border border-white/10 text-white">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="grid size-9 place-items-center rounded-full bg-amber-500 text-black font-bold text-xs">
-                      MC
-                    </span>
-                    <div>
-                      <p className="text-sm font-bold">The Gentlemen's Club</p>
-                      <p className="text-xs text-white/70">La Marsa • Ouvert jusqu'à 20h30</p>
-                    </div>
-                  </div>
-                  <span className="rounded-full bg-emerald-500/20 px-2.5 py-1 text-xs font-bold text-emerald-400">
-                    4.9 ★ (148 avis)
-                  </span>
-                </div>
-              </div>
+      {/* 3D VIRTUAL BARBER LOUNGE (360° WebGL Experience) */}
+      <section id="salon-3d" className="py-14 md:py-20 bg-zinc-950 text-white border-b border-border">
+        <div className="container-page">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full border border-amber-500/35 bg-amber-500/10 px-3.5 py-1 text-xs font-bold text-amber-400">
+                <Sparkles className="size-3.5" /> Visite Virtuelle 360°
+              </span>
+              <h2 className="mt-3 font-display text-3xl md:text-4xl font-extrabold tracking-tight">
+                Entrez dans le <span className="text-amber-400">Salon Virtuel 3D</span>
+              </h2>
+              <p className="mt-2 max-w-2xl text-sm md:text-base text-zinc-400">
+                Explorez notre salon en 3D temps réel : pivotez à 360°, cliquez sur les fauteuils, le bar à barbe ou
+                l'espace lounge pour découvrir les prestations et réserver directement.
+              </p>
             </div>
           </div>
+
+          <VirtualBarberLounge3D
+            barberSlug={barbers[0]?.slug}
+            salonName={barbers[0]?.salon_name}
+          />
         </div>
       </section>
 
