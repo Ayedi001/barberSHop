@@ -1,1 +1,0 @@
-function e(e){let t=`${e} : espace privé de gestion et de réservation BarberCraft.`;return{meta:[{title:`${e} — BarberCraft`},{name:`description`,content:t},{property:`og:title`,content:`${e} — BarberCraft`},{property:`og:description`,content:t},{property:`og:type`,content:`website`},{name:`twitter:card`,content:`summary`},{name:`robots`,content:`noindex`}]}}export{e as t};
